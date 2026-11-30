@@ -147,19 +147,23 @@ describe('AddonFrame', () => {
 describe('addon routes', () => {
     it('resolves the five addon doors to AddonFrame with their sidecar srcs', () => {
         const doors = [
-            ['/addons/certs', 'addon-certs', '/nb/'],
-            ['/addons/vips', 'addon-vips', '/nb/vip.php'],
-            ['/addons/sites', 'addon-sites', '/nb/reports/sites.php'],
-            ['/addons/zones', 'addon-zones', '/nb/reports/zones.php'],
-            ['/addons/nat', 'addon-nat', '/nb/reports/nat.php']
+            ['/addons/certs', 'addon-certs', '/nb/', false],
+            ['/addons/vips', 'addon-vips', '/nb/vip.php', false],
+            ['/addons/sites', 'addon-sites', '/nb/reports/sites.php', true],
+            ['/addons/zones', 'addon-zones', '/nb/reports/zones.php', true],
+            ['/addons/nat', 'addon-nat', '/nb/reports/nat.php', true]
         ]
-        for (const [path, name, src] of doors) {
+        for (const [path, name, src, grow] of doors) {
             const resolved = router.resolve(path)
             expect(resolved.name, path).toBe(name)
             expect(resolved.href, path).toBe('#' + path)
             const record = resolved.matched[resolved.matched.length - 1]
             expect(record.components.default, path).toBe(AddonFrame)
-            expect(record.props.default, path).toEqual({ src })
+            const props = { src }
+            // Only the long report pages grow with their content, so
+            // the SPA scrolls once instead of scrolling the iframe.
+            if (grow) props.grow = true
+            expect(record.props.default, path).toEqual(props)
         }
     })
 
@@ -173,5 +177,21 @@ describe('addon routes', () => {
                 expect(record.meta.auth, path).toBeUndefined()
             }
         }
+    })
+})
+
+describe('AddonFrame grow', () => {
+    it('grow:true adds class grow on the wrap', () => {
+        const wrapper = mount(AddonFrame, {
+            props: { src: '/nb/reports/sites.php', grow: true }
+        })
+        expect(wrapper.find('.addon-frame-wrap').classes()).toContain('grow')
+        wrapper.unmount()
+    })
+
+    it('default mount does not have class grow', () => {
+        const wrapper = mount(AddonFrame, { props: { src: '/nb/vip.php' } })
+        expect(wrapper.find('.addon-frame-wrap').classes()).not.toContain('grow')
+        wrapper.unmount()
     })
 })

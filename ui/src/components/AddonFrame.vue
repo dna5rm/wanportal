@@ -21,7 +21,14 @@ const props = defineProps({
     /* Absolute path on this origin: '/nb/', '/nb/reports/sites.php'. */
     src: { type: String, required: true },
     /* Accessible frame title; the sidecar name rides in via the route. */
-    title: { type: String, default: 'wanportal addon' }
+    title: { type: String, default: 'wanportal addon' },
+    /*
+     * grow hands the scroll back to the page: the wrap stops owning a
+     * fixed viewport height, the frame stretches to fit its content,
+     * and the whole SPA scrolls once instead of the iframe scrolling
+     * inside a one-page viewport. Used by the long sidecar reports.
+     */
+    grow: { type: Boolean, default: false }
 })
 
 /*
@@ -37,12 +44,45 @@ const frameSrc = computed(() => {
 const frame = ref(null)
 
 /*
- * The frame speaks the same message protocol the SPA does: light is
- * carried by data-theme="light" on <html>, anything else (absent,
- * junk) is the dark default. targetOrigin is this window's own
- * origin — the src is same-origin by contract, so nothing is
- * broadcast wider than it needs to be.
+ * In grow mode the frame's height is whatever its document needs, so
+ * refit reads the loaded document's scrollHeight (document element and
+ * body, whichever is taller) and sets the element height. The resize
+ * then has to follow content edits, and the report pages mutate their
+ * own DOM (tables, filter panes, reflow) after load — a subtree
+ * observer on the frame's documentElement is what keeps the frame
+ * tall enough without polling. Same-origin by contract; a null
+ * contentDocument (still loading, or a navigation boundary) is
+ * quietly skipped. The observer is disconnected on unmount and (not
+ * strictly needed, but tidy) when a frame leaves grow mode.
  */
+let frameObserver = null
+
+function refitGrowFrame() {
+    if (!props.grow) return
+    const doc = frame.value?.contentDocument
+    if (!doc?.documentElement || !doc.body) return
+    const height = Math.max(
+        doc.documentElement.scrollHeight,
+        doc.body.scrollHeight
+    )
+    if (height > 0) frame.value.style.height = height + 'px'
+}
+
+function observeGrowFrame() {
+    if (!props.grow) return
+    const doc = frame.value?.contentDocument
+    if (!doc?.documentElement) return
+    frameObserver?.disconnect()
+    frameObserver = new MutationObserver(refitGrowFrame)
+    frameObserver.observe(doc.documentElement, {
+        childList: true,
+        subtree: true,
+        attributes: true
+    })
+    // First paint may already be taller than the wrap's default height.
+    refitGrowFrame()
+}
+
 function postTheme() {
     const win = frame.value?.contentWindow
     if (!win) return
@@ -63,7 +103,10 @@ function postTheme() {
 let themeObserver = null
 
 onMounted(() => {
-    frame.value?.addEventListener('load', postTheme)
+    frame.value?.addEventListener('load', () => {
+        postTheme()
+        observeGrowFrame()
+    })
     themeObserver = new MutationObserver(postTheme)
     themeObserver.observe(document.documentElement, {
         attributes: true,
@@ -73,12 +116,13 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
     themeObserver?.disconnect()
+    frameObserver?.disconnect()
     frame.value?.removeEventListener('load', postTheme)
 })
 </script>
 
 <template>
-    <div class="addon-frame-wrap">
+    <div class="addon-frame-wrap" :class="{ grow: props.grow }">
         <iframe ref="frame" class="addon-frame" :src="frameSrc" :title="title"></iframe>
     </div>
 </template>
@@ -98,6 +142,22 @@ onBeforeUnmount(() => {
 .addon-frame-wrap {
     height: calc(100vh - 93px);
     overflow: hidden;
+}
+
+/*
+ * Grow mode hands the scroll to the page: the wrap stops pinning a
+ * viewport height, so the SPA scrolls once and the frame simply
+ * stretches as tall as its content. The refit script keeps the frame
+ * element's own height in step with the sidecar document.
+ */
+.addon-frame-wrap.grow {
+    height: auto;
+    overflow: visible;
+}
+
+.addon-frame-wrap.grow .addon-frame {
+    height: auto;
+    min-height: calc(100vh - 93px);
 }
 
 .addon-frame {

@@ -239,12 +239,14 @@ const routes = [
     // the topnav stays the only header, the classic console and the
     // sites report render under the same bar and never leave the SPA
     // (no new tab). Public, like the classic pages they frame — no
-    // meta.auth.
+    // meta.auth. The long report pages pass grow: true so the frame
+    // stretches with its content and the SPA scrolls once; the
+    // console (/nb/) and the vip page keep the one-viewport frame.
     { path: '/addons/certs', name: 'addon-certs', component: AddonFrame, props: { src: '/nb/' } },
     { path: '/addons/vips', name: 'addon-vips', component: AddonFrame, props: { src: '/nb/vip.php' } },
-    { path: '/addons/sites', name: 'addon-sites', component: AddonFrame, props: { src: '/nb/reports/sites.php' } },
-    { path: '/addons/zones', name: 'addon-zones', component: AddonFrame, props: { src: '/nb/reports/zones.php' } },
-    { path: '/addons/nat', name: 'addon-nat', component: AddonFrame, props: { src: '/nb/reports/nat.php' } },
+    { path: '/addons/sites', name: 'addon-sites', component: AddonFrame, props: { src: '/nb/reports/sites.php', grow: true } },
+    { path: '/addons/zones', name: 'addon-zones', component: AddonFrame, props: { src: '/nb/reports/zones.php', grow: true } },
+    { path: '/addons/nat', name: 'addon-nat', component: AddonFrame, props: { src: '/nb/reports/nat.php', grow: true } },
     /* route:login */
     {
         // Sign-in lives in the app now: the form posts JSON to the
